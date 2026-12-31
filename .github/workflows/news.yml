@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
+    inputs:
+      test:
+        description: Send a test notification
+        type: boolean
+        default: false
 permissions:
   contents: write
 jobs:
@@ -13,6 +18,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      - run: mkdir "$RUNNER_TEMP/old" && cp news*.json "$RUNNER_TEMP/old/" || true
       - run: node news.mjs
       - run: |
           git config user.name "news-bot"
@@ -20,3 +26,10 @@ jobs:
           git add news*.json
           git commit -m "Update news" || exit 0
           git push
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/push" web-push@3.6.7
+          node notify.mjs "$RUNNER_TEMP/old"
+        env:
+          WEB_PUSH_DIR: ${{ runner.temp }}/push
+          PUSH_CONFIG: ${{ secrets.PUSH_CONFIG }}
+          TEST: ${{ inputs.test }}
